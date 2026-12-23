@@ -20,9 +20,8 @@ void matmul_scalar(int* a, int* b, int* c, int rows, int cols) {
 }
 
 void matmul_vec_vmul_vadd_single_reduce_m1(int* a, int* b, int* c, size_t n) {
-    size_t vl; // Vector Length (how many elements to process in this iteration)
-    int i = 0, j = 0, k = 0;
-    int LMUL = 1;
+    size_t vl_init = __riscv_vsetvl_e32m1(n);
+    size_t i = 0, j = 0;
     int* inner_a;
     int* inner_b;
     
@@ -30,23 +29,23 @@ void matmul_vec_vmul_vadd_single_reduce_m1(int* a, int* b, int* c, size_t n) {
         while(j < n) {
             inner_a = a;
             inner_b = b;
-            vint32m1_t vc = __riscv_vmv_v_x_i32m1(0, vl); 
-            while(k < (n/(8*LMUL))) {
-                vl = __riscv_vsetvl_e32m1(n);
+            vint32m1_t vc = __riscv_vmv_v_x_i32m1(0, vl_init); 
+            size_t k = 0;
+            while(k < n) {
+                size_t vl = __riscv_vsetvl_e32m1(n - k);
 
                 vint32m1_t va = __riscv_vle32_v_i32m1(inner_a, vl);
                 vint32m1_t vb = __riscv_vle32_v_i32m1(inner_b, vl);
                 
                 vint32m1_t vtemp = __riscv_vmul_vv_i32m1(va, vb, vl);
-                vc = __riscv_vadd_vv_i32m1(vc, vtemp, vl);
-                inner_a = inner_a + 8*LMUL;
-                inner_b = inner_b + 8*LMUL;
-                k++;
+                vc = __riscv_vadd_vv_i32m1_tu(vc, vc, vtemp, vl);
+                inner_a = inner_a + vl;
+                inner_b = inner_b + vl;
+                k += vl;
                 
             }
-            k = 0;
-            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, vl);
-            vint32m1_t vd = __riscv_vredsum_vs_i32m1_i32m1(vc, zero, vl);
+            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, 1);
+            vint32m1_t vd = __riscv_vredsum_vs_i32m1_i32m1(vc, zero, vl_init);
             int result = __riscv_vmv_x_s_i32m1_i32(vd);
             *(c + j + (i*n)) = result;
             b = b + n;
@@ -61,9 +60,8 @@ void matmul_vec_vmul_vadd_single_reduce_m1(int* a, int* b, int* c, size_t n) {
 } 
 
 void matmul_vec_vmul_vadd_single_reduce_m2(int* a, int* b, int* c, size_t n) {
-    size_t vl; // Vector Length (how many elements to process in this iteration)
-    int i = 0, j = 0, k = 0;
-    int LMUL = 2;
+    size_t vl_init = __riscv_vsetvl_e32m2(n);
+    size_t i = 0, j = 0;
     int* inner_a;
     int* inner_b;
     
@@ -71,23 +69,23 @@ void matmul_vec_vmul_vadd_single_reduce_m2(int* a, int* b, int* c, size_t n) {
         while(j < n) {
             inner_a = a;
             inner_b = b;
-            vint32m2_t vc = __riscv_vmv_v_x_i32m2(0, vl);
-            while(k < (n/(8*LMUL))) {
-                vl = __riscv_vsetvl_e32m2(n);
+            vint32m2_t vc = __riscv_vmv_v_x_i32m2(0, vl_init);
+            size_t k = 0;
+            while(k < n) {
+                size_t vl = __riscv_vsetvl_e32m2(n - k);
 
                 vint32m2_t va = __riscv_vle32_v_i32m2(inner_a, vl);
                 vint32m2_t vb = __riscv_vle32_v_i32m2(inner_b, vl);
                 
                 vint32m2_t vtemp = __riscv_vmul_vv_i32m2(va, vb, vl);
-                vc = __riscv_vadd_vv_i32m2(vc, vtemp, vl);
-                inner_a = inner_a + 8*LMUL; 
-                inner_b = inner_b + 8*LMUL;
-                k++;
+                vc = __riscv_vadd_vv_i32m2_tu(vc, vc, vtemp, vl);
+                inner_a = inner_a + vl; 
+                inner_b = inner_b + vl;
+                k += vl;
                 
             }
-            k = 0;
-            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, vl);
-            vint32m1_t vd = __riscv_vredsum_vs_i32m2_i32m1(vc, zero, vl);
+            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, 1);
+            vint32m1_t vd = __riscv_vredsum_vs_i32m2_i32m1(vc, zero, vl_init);
             int result = __riscv_vmv_x_s_i32m1_i32(vd);
             *(c + j + (i*n)) = result;
             b = b + n;
@@ -102,9 +100,8 @@ void matmul_vec_vmul_vadd_single_reduce_m2(int* a, int* b, int* c, size_t n) {
 } 
 
 void matmul_vec_vmul_vadd_single_reduce_m4(int* a, int* b, int* c, size_t n) {
-    size_t vl; // Vector Length (how many elements to process in this iteration)
-    int i = 0, j = 0, k = 0;
-    int LMUL = 4;
+    size_t vl_init = __riscv_vsetvl_e32m4(n);
+    size_t i = 0, j = 0;
     int* inner_a;
     int* inner_b;
     
@@ -112,23 +109,23 @@ void matmul_vec_vmul_vadd_single_reduce_m4(int* a, int* b, int* c, size_t n) {
         while(j < n) {
             inner_a = a;
             inner_b = b;
-            vint32m4_t vc = __riscv_vmv_v_x_i32m4(0, vl);
-            while(k < (n/(8*LMUL))) {
-                vl = __riscv_vsetvl_e32m4(n); 
+            vint32m4_t vc = __riscv_vmv_v_x_i32m4(0, vl_init);
+            size_t k = 0;
+            while(k < n) {
+                size_t vl = __riscv_vsetvl_e32m4(n - k); 
 
                 vint32m4_t va = __riscv_vle32_v_i32m4(inner_a, vl);
                 vint32m4_t vb = __riscv_vle32_v_i32m4(inner_b, vl);
                 
                 vint32m4_t vtemp = __riscv_vmul_vv_i32m4(va, vb, vl);
-                vc = __riscv_vadd_vv_i32m4(vc, vtemp, vl);
-                inner_a = inner_a + 8*LMUL;
-                inner_b = inner_b + 8*LMUL;
-                k++;
+                vc = __riscv_vadd_vv_i32m4_tu(vc, vc, vtemp, vl);
+                inner_a = inner_a + vl;
+                inner_b = inner_b + vl;
+                k += vl;
                 
             }
-            k = 0;
-            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, vl);
-            vint32m1_t vd = __riscv_vredsum_vs_i32m4_i32m1(vc, zero, vl);
+            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, 1);
+            vint32m1_t vd = __riscv_vredsum_vs_i32m4_i32m1(vc, zero, vl_init);
             int result = __riscv_vmv_x_s_i32m1_i32(vd);
             *(c + j + (i*n)) = result;
             b = b + n;
@@ -145,9 +142,8 @@ void matmul_vec_vmul_vadd_single_reduce_m4(int* a, int* b, int* c, size_t n) {
 //__riscv_vmacc_vv_i32m1
 
 void matmul_vec_vmacc_m1(int* a, int* b, int* c, size_t n) {
-    size_t vl; // Vector Length (how many elements to process in this iteration)
-    int i = 0, j = 0, k = 0;
-    int LMUL = 1;
+    size_t vl_init = __riscv_vsetvl_e32m1(n);
+    size_t i = 0, j = 0;
     int* inner_a;
     int* inner_b;
     
@@ -155,21 +151,21 @@ void matmul_vec_vmacc_m1(int* a, int* b, int* c, size_t n) {
         while(j < n) {
             inner_a = a;
             inner_b = b;
-            vint32m1_t vc = __riscv_vmv_v_x_i32m1(0, vl); 
-            while(k < (n/(8*LMUL))) {
-                vl = __riscv_vsetvl_e32m1(n);
+            vint32m1_t vc = __riscv_vmv_v_x_i32m1(0, vl_init); 
+            size_t k = 0;
+            while(k < n) {
+                size_t vl = __riscv_vsetvl_e32m1(n - k);
 
                 vint32m1_t va = __riscv_vle32_v_i32m1(inner_a, vl);
                 vint32m1_t vb = __riscv_vle32_v_i32m1(inner_b, vl);   
-                vc = __riscv_vmacc_vv_i32m1(vc, va, vb, vl);
-                inner_a = inner_a + 8*LMUL;
-                inner_b = inner_b + 8*LMUL;
-                k++;
+                vc = __riscv_vmacc_vv_i32m1_tu(vc, va, vb, vl);
+                inner_a = inner_a + vl;
+                inner_b = inner_b + vl;
+                k += vl;
                 
             }
-            k = 0;
-            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, vl);
-            vint32m1_t vd = __riscv_vredsum_vs_i32m1_i32m1(vc, zero, vl);
+            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, 1);
+            vint32m1_t vd = __riscv_vredsum_vs_i32m1_i32m1(vc, zero, vl_init);
             int result = __riscv_vmv_x_s_i32m1_i32(vd);
             *(c + j + (i*n)) = result;
             b = b + n;
@@ -184,9 +180,8 @@ void matmul_vec_vmacc_m1(int* a, int* b, int* c, size_t n) {
 } 
 
 void matmul_vec_vmacc_m2(int* a, int* b, int* c, size_t n) {
-    size_t vl; // Vector Length (how many elements to process in this iteration)
-    int i = 0, j = 0, k = 0;
-    int LMUL = 2;
+    size_t vl_init = __riscv_vsetvl_e32m2(n);
+    size_t i = 0, j = 0;
     int* inner_a;
     int* inner_b;
     
@@ -194,21 +189,21 @@ void matmul_vec_vmacc_m2(int* a, int* b, int* c, size_t n) {
         while(j < n) {
             inner_a = a;
             inner_b = b;
-            vint32m2_t vc = __riscv_vmv_v_x_i32m2(0, vl); 
-            while(k < (n/(8*LMUL))) {
-                vl = __riscv_vsetvl_e32m2(n);
+            vint32m2_t vc = __riscv_vmv_v_x_i32m2(0, vl_init); 
+            size_t k = 0;
+            while(k < n) {
+                size_t vl = __riscv_vsetvl_e32m2(n - k);
 
                 vint32m2_t va = __riscv_vle32_v_i32m2(inner_a, vl);
                 vint32m2_t vb = __riscv_vle32_v_i32m2(inner_b, vl);   
-                vc = __riscv_vmacc_vv_i32m2(vc, va, vb, vl);
-                inner_a = inner_a + 8*LMUL; 
-                inner_b = inner_b + 8*LMUL;
-                k++;
+                vc = __riscv_vmacc_vv_i32m2_tu(vc, va, vb, vl);
+                inner_a = inner_a + vl; 
+                inner_b = inner_b + vl;
+                k += vl;
                 
             }
-            k = 0;
-            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, vl);
-            vint32m1_t vd = __riscv_vredsum_vs_i32m2_i32m1(vc, zero, vl);
+            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, 1);
+            vint32m1_t vd = __riscv_vredsum_vs_i32m2_i32m1(vc, zero, vl_init);
             int result = __riscv_vmv_x_s_i32m1_i32(vd);
             *(c + j + (i*n)) = result;
             b = b + n;
@@ -223,9 +218,8 @@ void matmul_vec_vmacc_m2(int* a, int* b, int* c, size_t n) {
 }
 
 void matmul_vec_vmacc_m4(int* a, int* b, int* c, size_t n) {
-    size_t vl; // Vector Length (how many elements to process in this iteration)
-    int i = 0, j = 0, k = 0;
-    int LMUL = 4;
+    size_t vl_init = __riscv_vsetvl_e32m4(n);
+    size_t i = 0, j = 0;
     int* inner_a;
     int* inner_b;
     
@@ -233,21 +227,21 @@ void matmul_vec_vmacc_m4(int* a, int* b, int* c, size_t n) {
         while(j < n) {
             inner_a = a;
             inner_b = b;
-            vint32m4_t vc = __riscv_vmv_v_x_i32m4(0, vl); 
-            while(k < (n/(8*LMUL))) {
-                vl = __riscv_vsetvl_e32m4(n);
+            vint32m4_t vc = __riscv_vmv_v_x_i32m4(0, vl_init); 
+            size_t k = 0;
+            while(k < n) {
+                size_t vl = __riscv_vsetvl_e32m4(n - k);
 
                 vint32m4_t va = __riscv_vle32_v_i32m4(inner_a, vl);
                 vint32m4_t vb = __riscv_vle32_v_i32m4(inner_b, vl);   
-                vc = __riscv_vmacc_vv_i32m4(vc, va, vb, vl);
-                inner_a = inner_a + 8*LMUL;
-                inner_b = inner_b + 8*LMUL;
-                k++;
+                vc = __riscv_vmacc_vv_i32m4_tu(vc, va, vb, vl);
+                inner_a = inner_a + vl;
+                inner_b = inner_b + vl;
+                k += vl;
                 
             }
-            k = 0;
-            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, vl);
-            vint32m1_t vd = __riscv_vredsum_vs_i32m4_i32m1(vc, zero, vl);
+            vint32m1_t zero = __riscv_vmv_v_x_i32m1(0, 1);
+            vint32m1_t vd = __riscv_vredsum_vs_i32m4_i32m1(vc, zero, vl_init);
             int result = __riscv_vmv_x_s_i32m1_i32(vd);
             *(c + j + (i*n)) = result;
             b = b + n;
